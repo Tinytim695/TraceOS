@@ -177,10 +177,22 @@ class TraceOSDesktopBrandingTests(unittest.TestCase):
         fixture=(INCLUDES/"usr/local/sbin/traceos-qemu-image-e2e-fixture").read_text(encoding="utf-8")
         self.assertIn('pwd.getpwnam("traceos")', fixture)
         self.assertIn("for _ in range(60):", fixture)
-        self.assertIn('["modprobe", "qemu_fw_cfg"]', fixture)
-        self.assertIn("FW_CFG_BY_KEY", fixture)
-        self.assertIn("MARK.exists()", fixture)
-        self.assertIn("TRACEOS_IMAGE_E2E_FW_CFG_ENTRIES", fixture)
+        # The QEMU-only fixture is delivered on a dedicated read-only CD-ROM.
+        # Do not regress to the optional qemu_fw_cfg sysfs dependency.
+        self.assertIn('FIXTURE_DEVICE = Path("/dev/sr1")', fixture)
+        self.assertIn('"mount", "-t", "iso9660"', fixture)
+        self.assertIn('"ro,nosuid,nodev,noexec"', fixture)
+        self.assertIn("EXPECTED_SHA256", fixture)
+        self.assertIn("EXPECTED_SIZE = 68", fixture)
+        self.assertIn('return fail("fixture_cdrom_mount_failed")', fixture)
+        self.assertIn('return fail("fixture_content_mismatch")', fixture)
+        self.assertIn('os.chmod(temporary, 0o600)', fixture)
+        self.assertIn('"umount", str(MOUNT_DIR)', fixture)
+        qemu=(ROOT/"scripts/qemu-ui-smoke.sh").read_text(encoding="utf-8")
+        self.assertIn('-drive "file=$IMAGE_FIXTURE_ISO,media=cdrom,readonly=on,format=raw"', qemu)
+        self.assertIn('xorriso -as mkisofs -quiet -V TRACEOS_E2E', qemu)
+        self.assertIn("fixture_sha", qemu)
+        self.assertNotIn("-fw_cfg name=opt/traceos/ui-image-e2e,string=1", qemu)
 
     def test_tor_browser_hook_does_not_stop_on_a_removed_release(self):
         hook=(ROOT/"config/hooks/live/0365-traceos-browsers.hook.chroot").read_text(encoding="utf-8")
