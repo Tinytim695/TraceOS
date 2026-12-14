@@ -22,7 +22,7 @@ def emit(value: str) -> None:
     try:
         fd = os.open(SERIAL, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
         try:
-            os.write(fd, (value + "\\n").encode("utf-8"))
+            os.write(fd, (value + "\n").encode("utf-8"))
         finally:
             os.close(fd)
     except OSError:
@@ -94,7 +94,7 @@ def main() -> int:
         os.replace(temporary, FIXTURE)
 
         stamp = Path("/run/traceos-ui-e2e")
-        stamp.write_text("1\\n", encoding="utf-8")
+        stamp.write_text("1\n", encoding="utf-8")
         os.chmod(stamp, 0o644)
         emit("TRACEOS_IMAGE_E2E_FIXTURE_OWNER=traceos MODE=0600")
         emit(
