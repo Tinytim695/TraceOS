@@ -237,8 +237,8 @@ capture_page() {
         -smp 2 \
         -vga std \
         -nic none \
-        -fw_cfg name=opt/traceos/ui-image-e2e,string=1 \
         -drive "file=$ISO,media=cdrom,readonly=on,format=raw" \
+        -drive "file=$IMAGE_FIXTURE_ISO,media=cdrom,readonly=on,format=raw" \
         -boot order=d \
         -display "vnc=unix:$vnc_socket" \
         -monitor "unix:$monitor,server=on,wait=off" \
@@ -645,6 +645,21 @@ if ! grep -Eq '(^|[[:space:]])username=traceos([[:space:]]|$)' "$OUT/traceos-gen
     exit 1
 fi
 assert_generated_grub "$OUT/traceos-generated-grub.cfg"
+
+# Build a tiny, read-only second CD-ROM for the QEMU-only Image OSINT fixture.
+# This avoids relying on the guest kernel's optional qemu_fw_cfg sysfs module.
+IMAGE_FIXTURE_DIR="$STATE/image-fixture"
+IMAGE_FIXTURE_ISO="$STATE/traceos-image-fixture.iso"
+mkdir -p "$IMAGE_FIXTURE_DIR"
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 -d >"$IMAGE_FIXTURE_DIR/traceosimage.png"
+fixture_sha="$(sha256sum "$IMAGE_FIXTURE_DIR/traceosimage.png" | awk '{print $1}')"
+fixture_size="$(wc -c <"$IMAGE_FIXTURE_DIR/traceosimage.png" | tr -d ' ')"
+if [[ "$fixture_sha" != "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460" || "$fixture_size" != "68" ]]; then
+    echo "[TraceOS] Host-side Image OSINT fixture generation failed validation." >&2
+    exit 1
+fi
+xorriso -as mkisofs -quiet -V TRACEOS_E2E -o "$IMAGE_FIXTURE_ISO" "$IMAGE_FIXTURE_DIR"
+test -s "$IMAGE_FIXTURE_ISO"
 
 # Retain the wallpaper asset extracted from this exact ISO by the preceding
 # final-squashfs validation step. This is compared with the guest runtime hash.
